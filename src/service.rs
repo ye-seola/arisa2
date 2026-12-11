@@ -24,6 +24,7 @@ pub struct ArisaService {
     actions: ActionProcessor,
     events: broadcast::Sender<Event>,
     app_path: String,
+    account_dir: Option<String>,
     temp_dir: PathBuf,
 }
 
@@ -33,6 +34,7 @@ impl ArisaService {
         actions: ActionProcessor,
         events: broadcast::Sender<Event>,
         app_path: String,
+        account_dir: Option<String>,
         temp_dir: PathBuf,
     ) -> Self {
         Self {
@@ -40,6 +42,7 @@ impl ArisaService {
             actions,
             events,
             app_path,
+            account_dir,
             temp_dir,
         }
     }
@@ -73,6 +76,7 @@ impl Arisa for ArisaService {
         let request = request.into_inner();
         self.enqueue(Action::Reply {
             channel_id: request.channel_id,
+            recipient_id: self.database.current_user_id,
             message: request.message,
             thread_id: request.thread_id,
         })
@@ -81,6 +85,7 @@ impl Arisa for ArisaService {
     async fn mark_read(&self, request: Request<MarkReadRequest>) -> Result<Response<()>, Status> {
         self.enqueue(Action::MarkRead {
             channel_id: request.into_inner().channel_id,
+            recipient_id: self.database.current_user_id,
         })
     }
 
@@ -216,7 +221,7 @@ impl Arisa for ArisaService {
     }
 
     async fn get_credential(&self, _: Request<()>) -> Result<Response<Credential>, Status> {
-        let credential = credential::read(&self.app_path)
+        let credential = credential::read(&self.app_path, self.account_dir.as_deref())
             .await
             .map_err(Status::internal)?;
         Ok(Response::new(credential))

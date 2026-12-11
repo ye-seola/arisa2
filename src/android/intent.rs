@@ -4,12 +4,14 @@ pub fn reply<'local>(
     env: &mut Env<'local>,
     referer: &str,
     channel_id: i64,
+    recipient_id: i64,
     message: &str,
     thread_id: Option<i64>,
 ) -> jni::errors::Result<JObject<'local>> {
     let intent = notification_intent(env, "com.kakao.talk.notification.REPLY_MESSAGE")?;
     put_string(env, &intent, "noti_referer", referer)?;
     put_long(env, &intent, "chat_id", channel_id)?;
+    put_long(env, &intent, "recipient_id", recipient_id)?;
     put_bool(
         env,
         &intent,
@@ -43,10 +45,12 @@ pub fn mark_read<'local>(
     env: &mut Env<'local>,
     referer: &str,
     channel_id: i64,
+    recipient_id: i64,
 ) -> jni::errors::Result<JObject<'local>> {
     let intent = notification_intent(env, "com.kakao.talk.notification.READ_MESSAGE")?;
     put_string(env, &intent, "noti_referer", referer)?;
     put_long(env, &intent, "chat_id", channel_id)?;
+    put_long(env, &intent, "recipient_id", recipient_id)?;
     put_bool(env, &intent, "is_chat_thread_notification", false)?;
     Ok(intent)
 }
