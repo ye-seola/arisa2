@@ -31,17 +31,20 @@ pub struct Database {
 }
 
 impl Database {
-    pub fn open(app_path: &str, key: &str) -> DbResult<Self> {
-        let app_path = app_path.to_owned();
+    pub fn open(app_path: &str, account_dir: Option<&str>, key: &str) -> DbResult<Self> {
+        let database_dir = match account_dir {
+            Some(account_dir) => format!("{app_path}/databases/{account_dir}"),
+            None => format!("{app_path}/databases"),
+        };
         let key = key.to_owned();
 
         let manager =
             SqliteConnectionManager::memory().with_init(move |connection| {
                 connection.execute_batch(&format!(
                     "
-                    ATTACH DATABASE '{app_path}/databases/KakaoTalk.db' AS db1;
-                    ATTACH DATABASE '{app_path}/databases/KakaoTalk2.db' AS db2;
-                    ATTACH DATABASE '{app_path}/databases/crypto_user_database' AS user KEY x'{key}';
+                    ATTACH DATABASE '{database_dir}/KakaoTalk.db' AS db1;
+                    ATTACH DATABASE '{database_dir}/KakaoTalk2.db' AS db2;
+                    ATTACH DATABASE '{database_dir}/crypto_user_database' AS user KEY x'{key}';
                     "
                 ))
             });

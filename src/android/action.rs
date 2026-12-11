@@ -19,11 +19,13 @@ pub struct MediaFile {
 pub enum Action {
     Reply {
         channel_id: i64,
+        recipient_id: i64,
         message: String,
         thread_id: Option<i64>,
     },
     MarkRead {
         channel_id: i64,
+        recipient_id: i64,
     },
     SendMedia {
         channel_id: i64,
@@ -78,14 +80,25 @@ impl ActionProcessor {
         match action {
             Action::Reply {
                 channel_id,
+                recipient_id,
                 message,
                 thread_id,
             } => {
-                let intent = intent::reply(env, referer, channel_id, &message, thread_id)?;
+                let intent = intent::reply(
+                    env,
+                    referer,
+                    channel_id,
+                    recipient_id,
+                    &message,
+                    thread_id,
+                )?;
                 api.start_service(env, intent)?;
             }
-            Action::MarkRead { channel_id } => {
-                let intent = intent::mark_read(env, referer, channel_id)?;
+            Action::MarkRead {
+                channel_id,
+                recipient_id,
+            } => {
+                let intent = intent::mark_read(env, referer, channel_id, recipient_id)?;
                 api.start_service(env, intent)?;
             }
             Action::EnterChannel { channel_id } => {

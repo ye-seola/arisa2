@@ -1,7 +1,12 @@
 use base64::{Engine, engine::general_purpose::STANDARD};
 use openssl::symm::{Cipher, decrypt};
+use prost::Message;
 
 use crate::proto::Credential;
+
+mod preferences {
+    include!(concat!(env!("OUT_DIR"), "/datastore.preferences.rs"));
+}
 
 const AOT_IV: [u8; 16] = [
     10, 2, 3, 252, 20, 73, 47, 218, 27, 234, 11, 236, 234, 37, 36, 54,
@@ -11,9 +16,9 @@ const AOT_KEY: [u8; 32] = [
     73, 242, 107, 168, 6, 11, 74, 109, 84, 188, 176, 15,
 ];
 
-pub async fn read(app_path: &str) -> Result<Credential, String> {
+pub async fn read(app_path: &str, account_dir: Option<&str>) -> Result<Credential, String> {
     let device_uuid = read_device_uuid(app_path).await?;
-    let (access_token, refresh_token) = decrypt_aot_file(app_path).await?;
+    let (access_token, refresh_token) = decrypt_aot_file(app_path, account_dir).await?;
     Ok(Credential {
         access_token,
         refresh_token,
@@ -22,6 +27,24 @@ pub async fn read(app_path: &str) -> Result<Credential, String> {
 }
 
 async fn read_device_uuid(app_path: &str) -> Result<String, String> {
+    let path = format!(
+        "{}/files/datastore/Hardware.preferences_pb",
+        app_path.trim_end_matches('/')
+    );
+    match tokio::fs::read(&path).await {
+        Ok(data) => {
+            let mut map = preferences::PreferenceMap::decode(data.as_slice())
+                .map_err(|error| format!("failed to parse {path}: {error}"))?;
+            if let Some(preferences::value::Value::String(device_uuid)) =
+                map.preferences.remove("d_id").and_then(|entry| entry.value)
+            {
+                return Ok(device_uuid);
+            }
+        }
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+        Err(error) => return Err(format!("failed to read {path}: {error}")),
+    }
+
     let path = format!(
         "{}/shared_prefs/KakaoTalk.hw.perferences.xml",
         app_path.trim_end_matches('/')
@@ -33,8 +56,15 @@ async fn read_device_uuid(app_path: &str) -> Result<String, String> {
         .ok_or_else(|| format!("failed to read {path}: missing d_id"))
 }
 
-async fn decrypt_aot_file(app_path: &str) -> Result<(String, String), String> {
-    let path = format!("{}/aot", app_path.trim_end_matches('/'));
+async fn decrypt_aot_file(
+    app_path: &str,
+    account_dir: Option<&str>,
+) -> Result<(String, String), String> {
+    let app_path = app_path.trim_end_matches('/');
+    let path = match account_dir {
+        Some(account_dir) => format!("{app_path}/{account_dir}/aot"),
+        None => format!("{app_path}/aot"),
+    };
     let data = tokio::fs::read(&path)
         .await
         .map_err(|error| format!("failed to read {path}: {error}"))?;

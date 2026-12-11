@@ -32,7 +32,11 @@ async fn main() -> Result<(), Box<dyn Error>> {
     let config = config::load();
     tokio::fs::create_dir_all(&config.temp_dir).await?;
 
-    let database = Database::open(&config.app_path, &config.database_key)?;
+    let database = Database::open(
+        &config.app_path,
+        config.account_dir.as_deref(),
+        &config.database_key,
+    )?;
     let (events, _) = broadcast::channel(128);
     start_poller(database.clone(), events.clone(), config.db_pull_delay);
 
@@ -44,6 +48,7 @@ async fn main() -> Result<(), Box<dyn Error>> {
         actions,
         events,
         config.app_path,
+        config.account_dir,
         config.temp_dir.clone(),
     );
     media::start_cleanup(config.temp_dir);
